@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Break Movement Tracker</title>
+<style>
+    :root {
+        --primary: #1e3a8a;
+        --primary-light: #3b82f6;
+        --bg: #f1f5f9;
+        --card-bg: #ffffff;
+        --text: #0f172a;
+        --text-light: #64748b;
+        --border: #e2e8f0;
+        --success: #10b981;
+        --danger: #ef4444;
+        --warning: #f59e0b;
+        
+        /* Category Colors */
+        --cat-morning-tea: #8b5cf6;
+        --cat-breakfast: #ea580c;
+        --cat-lunch: #059669;
+        --cat-evening-tea: #d946ef;
+    }
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+        height: 100%;
+        overscroll-behavior: none;
+    }
+
+    body {
+        font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    .app-container {
+        max-width: 800px;
+        margin: 0 auto;
+        min-height: 100vh;
+        background: var(--bg);
+        display: flex;
+        flex-direction: column;
+        position: relative;
+    }
+
+    /* ===== SVG ICON STYLES ===== */
+    .svg-icon { width: 16px; height: 16px; fill: currentColor; vertical-align: middle; display: inline-block; }
+    .svg-icon-lg { width: 20px; height: 20px; }
+    .svg-icon-sm { width: 14px; height: 14px; }
+
+    /* ===== HEADER & LIVE CLOCK ===== */
+    .header {
+        background: linear-gradient(135deg, var(--primary) 0%, #1e40af 100%);
+        color: #fff;
+        padding: 16px 20px;
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        padding-top: calc(16px + env(safe-area-inset-top));
+    }
+
+    .header-content {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .app-title {
+        font-size: 18px;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .live-clock-box {
+        background: rgba(0,0,0,0.2);
+        padding: 8px 12px;
+        border-radius: 8px;
+        text-align: right;
+        border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .live-time {
+        font-size: 22px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 1px;
+        line-height: 1;
+        color: #fbbf24;
+    }
+
+    .live-date {
+        font-size: 11px;
+        opacity: 0.8;
+        margin-top: 4px;
+        font-weight: 500;
+    }
+
+    /* ===== MAIN CONTENT ===== */
+    .main-content {
+        padding: 16px;
+        flex: 1;
+        padding-bottom: 100px;
+    }
+
+    .section-card {
+        background: var(--card-bg);
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 16px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        border: 1px solid var(--border);
+    }
+
+    .section-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text-light);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    /* ===== CATEGORY TABS ===== */
+    .category-tabs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        margin-bottom: 20px;
+    }
+
+    .tab-btn {
+        position: relative;
+        padding: 12px 4px;
+        background: #fff;
+        border: 2px solid var(--border);
+        border-radius: 10px;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--text-light);
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.2s;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .tab-btn.active { color: #fff; }
+    .tab-btn.active[data-cat="morning-tea"] { background: var(--cat-morning-tea); border-color: var(--cat-morning-tea); }
+    .tab-btn.active[data-cat="breakfast"] { background: var(--cat-breakfast); border-color: var(--cat-breakfast); }
+    .tab-btn.active[data-cat="lunch"] { background: var(--cat-lunch); border-color: var(--cat-lunch); }
+    .tab-btn.active[data-cat="evening-tea"] { background: var(--cat-evening-tea); border-color: var(--cat-evening-tea); }
+
+    .cat-badge {
+        position: absolute;
+        top: -6px;
+        right: -6px;
+        background: var(--danger);
+        color: #fff;
+        font-size: 10px;
+        font-weight: 800;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid #fff;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    /* ===== EMPLOYEE LIST ===== */
+    .employee-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .emp-row {
+        display: flex;
+        flex-direction: column;
+        background: #f8fafc;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px;
+        transition: all 0.2s;
+    }
+
+    .emp-row.active {
+        border-color: var(--primary-light);
+        background: #eff6ff;
+        box-shadow: 0 2px 8px rgba(59, 130, 246, 0.1);
+    }
+
+    .emp-row.disabled {
+        background: #f1f5f9;
+        opacity: 0.7;
+    }
+
+    .emp-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+    }
+
+    .emp-name-box {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .emp-name {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--primary);
+    }
+
+    .emp-row.disabled .emp-name {
+        color: var(--text-light);
+    }
+
+    .status-text {
+        font-size: 10px;
+        color: var(--danger);
+        font-weight: 600;
+    }
+
+    .emp-action-btn {
+        background: var(--primary);
+        color: white;
+        border: none;
+        padding: 6px 14px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: transform 0.1s;
+    }
+
+    .emp-action-btn:active { transform: scale(0.95); }
+    .emp-action-btn.leave { background: var(--warning); }
+    .emp-action-btn.return { background: var(--success); }
+
+    .emp-details {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+        color: var(--text-light);
+        background: #fff;
+        padding: 10px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+    }
+
+    .time-display {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .time-label {
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+        color: var(--text-light);
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .time-val {
+        font-size: 15px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--text);
+    }
+
+    .time-val.active-time {
+        color: var(--danger);
+        animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+        0% { opacity: 1; }
+        50% { opacity: 0.7; }
+        100% { opacity: 1; }
+    }
+
+    /* ===== GLOBAL COMPLETED ACCORDION ===== */
+    .completed-section {
+        margin-top: 16px;
+        border-top: 1px solid var(--border);
+        padding-top: 16px;
+    }
+
+    .accordion-btn {
+        width: 100%;
+        background: #f8fafc;
+        border: 1px solid var(--border);
+        padding: 12px;
+        border-radius: 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text-light);
+        cursor: pointer;
+    }
+
+    .accordion-btn:hover { background: #f1f5f9; }
+
+    .accordion-content {
+        display: none;
+        margin-top: 10px;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .accordion-content.show { display: flex; }
+
+    .completed-row {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 12px;
+        border-left: 4px solid var(--success);
+    }
+
+    .completed-row .emp-name {
+        font-size: 14px;
+        color: var(--text);
+        margin-bottom: 4px;
+        display: block;
+    }
+
+    .completed-row .times {
+        color: var(--text-light);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .cat-tag {
+        display: inline-block;
+        font-size: 9px;
+        font-weight: 800;
+        padding: 2px 6px;
+        border-radius: 4px;
+        color: #fff;
+        margin-bottom: 4px;
+        text-transform: uppercase;
+    }
+
+    .completed-row .duration-box {
+        text-align: right;
+    }
+
+    .completed-row .duration {
+        font-weight: 700;
+        color: var(--primary);
+        font-size: 14px;
+        background: #eff6ff;
+        padding: 4px 8px;
+        border-radius: 6px;
+        display: inline-block;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rank-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        background: var(--primary-light);
+        color: #fff;
+        border-radius: 50%;
+        font-size: 10px;
+        font-weight: 800;
+        margin-right: 6px;
+    }
+
+    /* ===== BOTTOM BAR ===== */
+    .bottom-bar {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        max-width: 800px;
+        margin: 0 auto;
+        background: var(--card-bg);
+        border-top: 1px solid var(--border);
+        padding: 12px 16px;
+        padding-bottom: calc(12px + env(safe-area-inset-bottom));
+        display: flex;
+        gap: 12px;
+        box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+        z-index: 90;
+    }
+
+    .btn {
+        flex: 1;
+        padding: 12px;
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--danger); flex: 0.3; }
+
+    /* Toast */
+    .toast {
+        position: fixed;
+        bottom: 90px;
+        left: 50%;
+        transform: translateX(-50%) translateY(20px);
+        background: #1e293b;
+        color: #fff;
+        padding: 10px 20px;
+        border-radius: 24px;
+        font-size: 13px;
+        font-weight: 500;
+        opacity: 0;
+        pointer-events: none;
+        transition: all 0.3s ease;
+        z-index: 2000;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app-container">
+
+    <!-- HEADER -->
+    <header class="header">
+        <div class="header-content">
+            <div class="app-title">
+                <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"/></svg>
+                Break Register
+            </div>
+            <div class="live-clock-box">
+                <div class="live-time" id="liveTime">00:00:00</div>
+                <div class="live-date" id="liveDate">--</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- CATEGORY TABS -->
+        <div class="section-card" style="padding-bottom: 8px;">
+            <div class="section-title">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/></svg>
+                Select Category
+            </div>
+            <div class="category-tabs" id="categoryTabs">
+                <button class="tab-btn active" data-cat="morning-tea">
+                    <svg class="svg-icon" viewBox="0 0 24 24"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z"/></svg>
+                    Morning Tea
+                    <span class="cat-badge" id="badge-morning-tea" style="display:none;">0</span>
+                </button>
+                <button class="tab-btn" data-cat="breakfast">
+                    <svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm0 16c-3.86 0-7-3.14-7-7s3.14-7 7-7 7 3.14 7 7-3.14 7-7 7zM8 11h8v2H8z"/></svg>
+                    Breakfast
+                    <span class="cat-badge" id="badge-breakfast" style="display:none;">0</span>
+                </button>
+                <button class="tab-btn" data-cat="lunch">
+                    <svg class="svg-icon" viewBox="0 0 24 24"><path d="M8.1 13.34l2.83-2.83L3.91 3.5c-1.56 1.56-1.56 4.09 0 5.66l4.19 4.18zm6.78-1.81c1.53.71 3.68.21 5.27-1.38 1.91-1.91 2.28-4.65.81-6.12-1.46-1.46-4.2-1.1-6.12.81-1.59 1.59-2.09 3.74-1.38 5.27L3.7 19.87l1.41 1.41L12 14.41l6.88 6.88 1.41-1.41L13.41 13l1.47-1.47z"/></svg>
+                    Lunch
+                    <span class="cat-badge" id="badge-lunch" style="display:none;">0</span>
+                </button>
+                <button class="tab-btn" data-cat="evening-tea">
+                    <svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                    Evening Tea
+                    <span class="cat-badge" id="badge-evening-tea" style="display:none;">0</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ACTIVE EMPLOYEES -->
+        <div class="section-card">
+            <div class="section-title">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+                <span id="listTitle">Morning Tea - Employee Status</span>
+            </div>
+            <div class="employee-list" id="employeeList">
+                <!-- Generated by JS -->
+            </div>
+
+            <!-- GLOBAL COMPLETED ACCORDION -->
+            <div class="completed-section" id="completedSection" style="display: none;">
+                <button class="accordion-btn" id="accordionToggle">
+                    <span>All Completed Breaks (Ranked by Highest Duration)</span>
+                    <svg class="svg-icon" id="accordionIcon" viewBox="0 0 24 24"><path d="M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z"/></svg>
+                </button>
+                <div class="accordion-content" id="accordionContent">
+                    <!-- Completed rows from ALL categories go here -->
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- BOTTOM BAR -->
+    <div class="bottom-bar">
+        <button class="btn btn-outline" id="btnClear" title="Clear All">
+            <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+        </button>
+        <button class="btn btn-primary" id="btnExport">
+            <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+            Export Excel
+        </button>
+    </div>
+
+</div>
+
+<script>
+(function() {
+    'use strict';
+
+    // ===== CONFIGURATION =====
+    const EMPLOYEES = [
+        { id: 'emp1', name: 'J A S K ජයකොඩි' },
+        { id: 'emp2', name: 'M ප්‍රේමතිලක' },
+        { id: 'emp3', name: 'G S සමරනායක' },
+        { id: 'emp4', name: 'A K P ලාසරස්' },
+        { id: 'emp5', name: 'M A S නන්දසිරි' },
+        { id: 'emp6', name: 'G D ලසන්ත' },
+        { id: 'emp7', name: 'M රංජිත්' },
+        { id: 'emp8', name: 'R M U කුමාර' }
+    ];
+
+    const CATEGORIES = {
+        'morning-tea': { label: 'Morning Tea', color: 'var(--cat-morning-tea)' },
+        'breakfast': { label: 'Breakfast', color: 'var(--cat-breakfast)' },
+        'lunch': { label: 'Lunch', color: 'var(--cat-lunch)' },
+        'evening-tea': { label: 'Evening Tea', color: 'var(--cat-evening-tea)' }
+    };
+
+    const STORAGE_KEY = 'break_tracker_v7'; 
+
+    // ===== STATE =====
+    let appData = {};
+    let activeCategory = 'morning-tea';
+    let activeTimers = {};
+    let isAccordionOpen = false;
+
+    // ===== DOM REFS =====
+    const $ = (id) => document.getElementById(id);
+    const employeeList = $('employeeList');
+    const listTitle = $('listTitle');
+    const liveTimeEl = $('liveTime');
+    const liveDateEl = $('liveDate');
+    const completedSection = $('completedSection');
+    const accordionToggle = $('accordionToggle');
+    const accordionContent = $('accordionContent');
+    const accordionIcon = $('accordionIcon');
+    
+    const toastEl = document.createElement('div');
+    toastEl.className = 'toast';
+    document.body.appendChild(toastEl);
+
+    // ===== UTILS =====
+    function pad(n) { return n < 10 ? '0' + n : '' + n; }
+    
+    function getNowTimeStr() {
+        const d = new Date();
+        let hrs = d.getHours();
+        const ampm = hrs >= 12 ? 'PM' : 'AM';
+        hrs = hrs % 12;
+        hrs = hrs ? hrs : 12; 
+        return `${pad(hrs)}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${ampm}`;
+    }
+
+    function getTodayDateStr() {
+        const d = new Date();
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+
+    function showToast(msg) {
+        toastEl.innerHTML = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastEl._timer);
+        toastEl._timer = setTimeout(() => toastEl.classList.remove('show'), 3000);
+    }
+
+    // ===== LIVE CLOCK =====
+    function updateClock() {
+        const now = new Date();
+        liveTimeEl.textContent = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        liveDateEl.textContent = now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear();
+    }
+
+    // ===== DATA MANAGEMENT =====
+    function loadData() {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+            try { appData = JSON.parse(raw); } catch (e) { appData = {}; }
+        }
+
+        const today = getTodayDateStr();
+        if (appData._date !== today) {
+            appData = { _date: today };
+            EMPLOYEES.forEach(emp => { 
+                appData[emp.id] = {
+                    'morning-tea': null,
+                    'breakfast': null,
+                    'lunch': null,
+                    'evening-tea': null
+                }; 
+            });
+            saveData();
+        } else {
+            EMPLOYEES.forEach(emp => {
+                if (!appData[emp.id]) appData[emp.id] = {};
+                Object.keys(CATEGORIES).forEach(cat => {
+                    if (appData[emp.id][cat] === undefined) appData[emp.id][cat] = null;
+                });
+            });
+        }
+    }
+
+    function saveData() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    }
+
+    // ===== HELPER: CHECK IF EMPLOYEE IS CURRENTLY OUT =====
+    // Returns the category key if the employee is out, otherwise null
+    function getActiveCategoryForEmployee(empId) {
+        for (const cat of Object.keys(CATEGORIES)) {
+            const rec = appData[empId][cat];
+            if (rec && rec.out && !rec.in) {
+                return cat;
+            }
+        }
+        return null;
+    }
+
+    // ===== RENDER LIST & TABS =====
+    function render() {
+        // 1. Update Tabs & Badges
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            const cat = btn.dataset.cat;
+            btn.classList.toggle('active', cat === activeCategory);
+            
+            // Calculate badge count (how many currently out)
+            let outCount = 0;
+            EMPLOYEES.forEach(emp => {
+                const rec = appData[emp.id][cat];
+                if (rec && rec.out && !rec.in) outCount++;
+            });
+
+            const badge = $(`badge-${cat}`);
+            if (outCount > 0) {
+                badge.textContent = outCount;
+                badge.style.display = 'flex';
+            } else {
+                badge.style.display = 'none';
+            }
+        });
+
+        listTitle.textContent = `${CATEGORIES[activeCategory].label} - Employee Status`;
+
+        // 2. Render Active / Pending List for selected category
+        employeeList.innerHTML = '';
+        let activeCount = 0;
+        let globalCompletedList = [];
+
+        // First, gather all completed records for the GLOBAL accordion
+        EMPLOYEES.forEach(emp => {
+            Object.keys(CATEGORIES).forEach(cat => {
+                const rec = appData[emp.id][cat];
+                if (rec && rec.out && rec.in) {
+                    globalCompletedList.push({
+                        emp: emp,
+                        cat: cat,
+                        rec: rec,
+                        duration: rec.inTimestamp - rec.outTimestamp
+                    });
+                }
+            });
+        });
+
+        // Now render the current category's list
+        EMPLOYEES.forEach(emp => {
+            const rec = appData[emp.id][activeCategory];
+            const activeCat = getActiveCategoryForEmployee(emp.id);
+            const isBlockedByOther = activeCat && activeCat !== activeCategory;
+
+            if (!rec || !rec.out) {
+                // State 1: Pending (Not out yet in this category)
+                activeCount++;
+                const row = document.createElement('div');
+                
+                if (isBlockedByOther) {
+                    // Blocked because they are currently out in another category
+                    row.className = 'emp-row disabled';
+                    row.innerHTML = `
+                        <div class="emp-header">
+                            <div class="emp-name-box">
+                                <span class="emp-name">${emp.name}</span>
+                                <span class="status-text">Currently out for ${CATEGORIES[activeCat].label}</span>
+                            </div>
+                            <button class="emp-action-btn" disabled style="background:#cbd5e1; cursor:not-allowed;">
+                                Unavailable
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    // Normal Pending
+                    row.className = 'emp-row';
+                    row.innerHTML = `
+                        <div class="emp-header">
+                            <div class="emp-name-box">
+                                <span class="emp-name">${emp.name}</span>
+                            </div>
+                            <button class="emp-action-btn leave" onclick="window.handleAction('${emp.id}', 'leave')">
+                                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
+                                Leave
+                            </button>
+                        </div>
+                    `;
+                }
+                employeeList.appendChild(row);
+
+            } else if (rec.out && !rec.in) {
+                // State 2: Currently Out -> Show "Return" button
+                activeCount++;
+                const row = document.createElement('div');
+                row.className = 'emp-row active';
+                row.innerHTML = `
+                    <div class="emp-header">
+                        <div class="emp-name-box">
+                            <span class="emp-name">${emp.name}</span>
+                        </div>
+                        <button class="emp-action-btn return" onclick="window.handleAction('${emp.id}', 'return')">
+                            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24"><path d="M7 7l1.41 1.41L6.17 11H16V9H6.17l2.24-2.59L7 7l-5 5 5 5zM20 5h-8v2h8v14h-8v2h8c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+                            Return
+                        </button>
+                    </div>
+                    <div class="emp-details">
+                        <div class="time-display">
+                            <span class="time-label">Left At</span>
+                            <span class="time-val">${rec.out}</span>
+                        </div>
+                        <div class="time-display" style="text-align:right;">
+                            <span class="time-label" style="color:var(--danger); justify-content:flex-end;">Duration</span>
+                            <span class="time-val active-time" id="timer_${emp.id}">--</span>
+                        </div>
+                    </div>
+                `;
+                employeeList.appendChild(row);
+
+            } else {
+                // State 3: Completed in this category -> Don't show in the main list. 
+                // It will appear in the Global Accordion.
+            }
+        });
+
+        // Show empty state for active list
+        if (activeCount === 0) {
+            employeeList.innerHTML = `
+                <div style="text-align:center; padding: 20px; color: var(--text-light); font-size: 13px;">
+                    All employees have completed their ${CATEGORIES[activeCategory].label} break or are currently unavailable.
+                </div>
+            `;
+        }
+
+        // 3. Sort Global Completed List (Highest Duration First) and Render Accordion
+        if (globalCompletedList.length > 0) {
+            globalCompletedList.sort((a, b) => b.duration - a.duration);
+            
+            completedSection.style.display = 'block';
+            
+            globalCompletedList.forEach((item, index) => {
+                const durSecs = Math.floor(item.duration / 1000);
+                const durText = formatDuration(durSecs);
+                const rank = index + 1;
+                const catInfo = CATEGORIES[item.cat];
+
+                const compRow = document.createElement('div');
+                compRow.className = 'completed-row';
+                compRow.innerHTML = `
+                    <div>
+                        <span class="emp-name">
+                            <span class="rank-badge" style="background: ${rank === 1 ? '#eab308' : 'var(--primary-light)'}">${rank}</span>
+                            ${item.emp.name}
+                        </span>
+                        <span class="cat-tag" style="background:${catInfo.color}">${catInfo.label}</span>
+                        <div class="times">
+                            ${item.rec.out} &rarr; ${item.rec.in}
+                        </div>
+                    </div>
+                    <div class="duration-box">
+                        <div class="duration">${durText}</div>
+                    </div>
+                `;
+                accordionContent.appendChild(compRow);
+            });
+
+            accordionContent.classList.toggle('show', isAccordionOpen);
+            accordionIcon.style.transform = isAccordionOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+            accordionIcon.style.transition = 'transform 0.2s';
+        } else {
+            completedSection.style.display = 'none';
+        }
+
+        startLiveTimers();
+    }
+
+    // ===== GLOBAL ACTION HANDLER =====
+    window.handleAction = function(empId, action) {
+        const rec = appData[empId][activeCategory];
+        const nowStr = getNowTimeStr();
+        const nowTimestamp = Date.now();
+
+        if (action === 'leave') {
+            // Double check: Is user already out somewhere else?
+            const existingActive = getActiveCategoryForEmployee(empId);
+            if (existingActive && existingActive !== activeCategory) {
+                showToast(`<svg class="svg-icon" viewBox="0 0 24 24" style="fill:#ef4444"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg> Already out for ${CATEGORIES[existingActive].label}!`);
+                return;
+            }
+
+            appData[empId][activeCategory] = {
+                out: nowStr,
+                outTimestamp: nowTimestamp,
+                in: null,
+                inTimestamp: null
+            };
+            saveData();
+            render(); 
+            showToast(`<svg class="svg-icon" viewBox="0 0 24 24" style="fill:#f59e0b"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg> Leave Recorded: ${nowStr}`);
+            
+        } else if (action === 'return') {
+            if (!rec) return;
+            rec.in = nowStr;
+            rec.inTimestamp = nowTimestamp;
+            saveData();
+            render(); 
+            
+            const totalSecs = Math.floor((nowTimestamp - rec.outTimestamp) / 1000);
+            const durText = formatDuration(totalSecs);
+            showToast(`<svg class="svg-icon" viewBox="0 0 24 24" style="fill:#10b981"><path d="M7 7l1.41 1.41L6.17 11H16V9H6.17l2.24-2.59L7 7l-5 5 5 5zM20 5h-8v2h8v14h-8v2h8c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg> Return Recorded (${durText})`);
+        }
+    };
+
+    // ===== TIMERS =====
+    function startLiveTimers() {
+        Object.values(activeTimers).forEach(clearInterval);
+        activeTimers = {};
+
+        EMPLOYEES.forEach(emp => {
+            const rec = appData[emp.id][activeCategory];
+            if (rec && rec.out && !rec.in) {
+                const timerEl = document.getElementById(`timer_${emp.id}`);
+                if (timerEl) {
+                    const now = Date.now();
+                    const diffSecs = Math.floor((now - rec.outTimestamp) / 1000);
+                    timerEl.textContent = formatDuration(diffSecs);
+                }
+
+                activeTimers[emp.id] = setInterval(() => {
+                    const tEl = document.getElementById(`timer_${emp.id}`);
+                    if (tEl) {
+                        const now = Date.now();
+                        const diffSecs = Math.floor((now - rec.outTimestamp) / 1000);
+                        tEl.textContent = formatDuration(diffSecs);
+                    } else {
+                        clearInterval(activeTimers[emp.id]);
+                        delete activeTimers[emp.id];
+                    }
+                }, 1000);
+            }
+        });
+    }
+
+    function formatDuration(totalSecs) {
+        if (totalSecs < 0) return '0s';
+        const h = Math.floor(totalSecs / 3600);
+        const m = Math.floor((totalSecs % 3600) / 60);
+        const s = totalSecs % 60;
+        
+        let parts = [];
+        if (h > 0) parts.push(`${h}h`);
+        if (m > 0) parts.push(`${m}m`);
+        parts.push(`${s}s`);
+        return parts.join(' ');
+    }
+
+    // ===== EXPORT =====
+    function exportExcel() {
+        const today = getTodayDateStr();
+        let hasData = false;
+
+        let csv = '\uFEFF'; 
+        csv += `Break Movement Register - ${today}\n\n`;
+        csv += 'Category,Employee Name,Leave Time,Return Time,Duration\n';
+
+        Object.keys(CATEGORIES).forEach(catKey => {
+            const catLabel = CATEGORIES[catKey].label;
+            
+            EMPLOYEES.forEach(emp => {
+                const rec = appData[emp.id][catKey];
+                if (rec && rec.out) {
+                    hasData = true;
+                    let durStr = '';
+                    if (rec.inTimestamp) {
+                        const secs = Math.floor((rec.inTimestamp - rec.outTimestamp) / 1000);
+                        const h = Math.floor(secs / 3600);
+                        const m = Math.floor((secs % 3600) / 60);
+                        const s = secs % 60;
+                        durStr = `${h}h ${m}m ${s}s`;
+                    } else {
+                        durStr = 'Still Out';
+                    }
+                    csv += `"${catLabel}","${emp.name}","${rec.out}","${rec.in || 'Pending'}","${durStr}"\n`;
+                }
+            });
+        });
+
+        if (!hasData) {
+            showToast('No data to export');
+            return;
+        }
+
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Break_Register_${today}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('File downloaded successfully');
+    }
+
+    // ===== INIT =====
+    function init() {
+        loadData();
+        render();
+        
+        updateClock();
+        setInterval(updateClock, 1000);
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                activeCategory = e.currentTarget.dataset.cat;
+                isAccordionOpen = false; 
+                render();
+            });
+        });
+
+        accordionToggle.addEventListener('click', () => {
+            isAccordionOpen = !isAccordionOpen;
+            accordionContent.classList.toggle('show', isAccordionOpen);
+            accordionIcon.style.transform = isAccordionOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                updateClock();
+                render(); 
+            }
+        });
+
+        $('btnExport').addEventListener('click', exportExcel);
+        $('btnClear').addEventListener('click', () => {
+            if (confirm('Are you sure you want to clear all data for today?')) {
+                appData = { _date: getTodayDateStr() };
+                EMPLOYEES.forEach(emp => { 
+                    appData[emp.id] = {
+                        'morning-tea': null,
+                        'breakfast': null,
+                        'lunch': null,
+                        'evening-tea': null
+                    }; 
+                });
+                saveData();
+                render();
+                showToast('Data cleared successfully');
+            }
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+
+})();
+</script>
+</body>
+</html>
